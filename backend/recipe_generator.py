@@ -1,6 +1,7 @@
 import anthropic
 import json
 from dotenv import load_dotenv
+from utils import extract_json, RECIPE_SYSTEM_PROMPT, FEW_SHOT_EXAMPLE
 
 load_dotenv()
 
@@ -9,42 +10,36 @@ client = anthropic.Anthropic()
 def generate_recipe(ingredients: list[str], calories_target: int, meal_type: str) -> dict:
     message = client.messages.create(
         model="claude-sonnet-4-20250514",
-        max_tokens=1024,
-        system="""Tu es un nutritionniste expert et chef cuisinier.
-        Tu génères des recettes saines, équilibrées et adaptées aux objectifs sportifs.
-        Tu réponds UNIQUEMENT en JSON valide, sans texte avant ni après, sans balises markdown.
-        Respecte exactement le schéma demandé.""",
+        max_tokens=2048,
+        system=RECIPE_SYSTEM_PROMPT,
         messages=[
+            *FEW_SHOT_EXAMPLE,  # On injecte l'exemple avant la vraie demande
             {
                 "role": "user",
-                "content": f"""Génère une recette avec les contraintes suivantes :
-                - Ingrédients disponibles : {', '.join(ingredients)}
-                - Calories cibles : {calories_target} kcal
-                - Type de repas : {meal_type}
-
-                Réponds avec ce schéma JSON exact :
-                {{
-                    "name": "nom de la recette",
-                    "meal_type": "type de repas",
-                    "prep_time_minutes": 0,
-                    "ingredients": [
-                        {{"name": "ingrédient", "quantity": "quantité", "unit": "unité"}}
-                    ],
-                    "steps": ["étape 1", "étape 2"],
-                    "nutrition": {{
-                        "calories": 0,
-                        "proteins_g": 0,
-                        "carbs_g": 0,
-                        "fats_g": 0
-                    }},
-                    "sport_note": "conseil nutritionnel lié au sport"
-                }}"""
+                "content": f"""
+<context>
+    <user_profile>
+        <goal>préparation course 10km en moins de 55 minutes</goal>
+        <current_level>coureur intermédiaire, 5 mois de pratique</current_level>
+        <available_ingredients>{', '.join(ingredients)}</available_ingredients>
+    </user_profile>
+    <constraints>
+        <calories_target>{calories_target}</calories_target>
+        <meal_type>{meal_type}</meal_type>
+        <prep_time_max>30 minutes</prep_time_max>
+    </constraints>
+</context>
+<task>
+    Génère une recette adaptée à ce profil sportif précis.
+    Tiens compte de l'objectif course pour adapter les macros.
+    Réponds avec le schéma JSON exact défini dans tes instructions.
+</task>
+"""
             }
         ]
     )
-
     raw = message.content[0].text
-    return json.loads(raw)
+    return extract_json(raw)
 
 
 if __name__ == "__main__":
@@ -54,9 +49,8 @@ if __name__ == "__main__":
         meal_type="déjeuner post-entraînement"
     )
 
-    print(json.dumps(recette, indent=2, ensure_ascii=False))
-    print(f"\n--- Accès direct aux données ---")
-    print(f"Recette : {recette['name']}")
-    print(f"Calories : {recette['nutrition']['calories']} kcal")
-    print(f"Protéines : {recette['nutrition']['proteins_g']}g")
-    print(f"Nb d'ingrédients : {len(recette['ingredients'])}")
+    if recette:
+        print(json.dumps(recette, indent=2, ensure_ascii=False))
+        print(f"\n--- Accès direct ---")
+        print(f"Recette : {recette['name']}")
+        print(f"Calories : {recette['nutrition']['calories']} kcal")

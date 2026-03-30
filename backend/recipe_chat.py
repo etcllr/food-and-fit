@@ -1,17 +1,11 @@
 import anthropic
 import json
 from dotenv import load_dotenv
+from utils import extract_json, RECIPE_SYSTEM_PROMPT
 
 load_dotenv()
 
 client = anthropic.Anthropic()
-
-SYSTEM_PROMPT = """Tu es un nutritionniste expert et chef cuisinier pour l'application Food&Fit.
-Tu aides les sportifs à manger sainement en fonction de leurs objectifs.
-Quand tu génères ou modifies une recette, tu réponds UNIQUEMENT en JSON valide 
-avec le schéma habituel. Pour les questions générales, tu réponds en texte normal.
-Tu réponds toujours en français."""
-
 
 def extract_json(text: str) -> dict | None:
     text = text.strip()
@@ -40,7 +34,7 @@ def chat_with_context(conversation_history: list, user_message: str) -> tuple[st
     message = client.messages.create(
         model="claude-sonnet-4-20250514",
         max_tokens=2048,
-        system=SYSTEM_PROMPT,
+        system=RECIPE_SYSTEM_PROMPT,
         messages=conversation_history
     )
 
